@@ -1,0 +1,121 @@
+{
+  "2026-12-26": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 36,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 44,
+        "description": "Sunny",
+        "symbol": "☀️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-27": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 44,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 46,
+        "description": "Sunny",
+        "symbol": "☀️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-28": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 36,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 49,
+        "description": "Sunny",
+        "symbol": "☀️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-29": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 40,
+        "description": "Partly Sunny",
+        "symbol": "⛅"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 51,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-30": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 43,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 53,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-31": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 52,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 59,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2027-01-01": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 50,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 57,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  }
+}
