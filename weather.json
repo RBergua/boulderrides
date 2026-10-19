@@ -1,0 +1,121 @@
+{
+  "2027-01-02": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 49,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 55,
+        "description": "Mostly Cloudy",
+        "symbol": "☁️"
+      }
+    ],
+    "alert": null
+  },
+  "2027-01-03": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 42,
+        "description": "Partly Sunny",
+        "symbol": "⛅"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 47,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2027-01-04": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 42,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 49,
+        "description": "Sunny",
+        "symbol": "☀️"
+      }
+    ],
+    "alert": null
+  },
+  "2027-01-05": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 44,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 54,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2027-01-06": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 52,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 61,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2027-01-07": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 53,
+        "description": "Partly Sunny",
+        "symbol": "⛅"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 60,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2027-01-08": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 47,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 53,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  }
+}
