@@ -1,0 +1,121 @@
+{
+  "2026-12-12": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 28,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 34,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-13": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 25,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 32,
+        "description": "Sunny",
+        "symbol": "☀️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-14": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 30,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 37,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-15": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 39,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 48,
+        "description": "Sunny",
+        "symbol": "☀️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-16": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 35,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 42,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-17": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 42,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 50,
+        "description": "Sunny",
+        "symbol": "☀️"
+      }
+    ],
+    "alert": null
+  },
+  "2026-12-18": {
+    "forecast": [
+      {
+        "time": "10 AM",
+        "temperature_F": 41,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      },
+      {
+        "time": "2 PM",
+        "temperature_F": 48,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  }
+}
