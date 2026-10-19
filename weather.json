@@ -1,0 +1,100 @@
+{
+  "2026-12-05": [
+    {
+      "time": "10 AM",
+      "temperature_F": 35,
+      "description": "Patchy Fog",
+      "symbol": "🌫️"
+    },
+    {
+      "time": "2 PM",
+      "temperature_F": 37,
+      "description": "Rain And Snow Showers Likely",
+      "symbol": "❄️"
+    }
+  ],
+  "2026-12-06": [
+    {
+      "time": "10 AM",
+      "temperature_F": 29,
+      "description": "Light Snow",
+      "symbol": "❄️"
+    },
+    {
+      "time": "2 PM",
+      "temperature_F": 34,
+      "description": "Chance Light Snow",
+      "symbol": "❄️"
+    }
+  ],
+  "2026-12-07": [
+    {
+      "time": "10 AM",
+      "temperature_F": 32,
+      "description": "Sunny",
+      "symbol": "☀️"
+    },
+    {
+      "time": "2 PM",
+      "temperature_F": 42,
+      "description": "Sunny",
+      "symbol": "☀️"
+    }
+  ],
+  "2026-12-08": [
+    {
+      "time": "10 AM",
+      "temperature_F": 32,
+      "description": "Sunny",
+      "symbol": "☀️"
+    },
+    {
+      "time": "2 PM",
+      "temperature_F": 41,
+      "description": "Sunny",
+      "symbol": "☀️"
+    }
+  ],
+  "2026-12-09": [
+    {
+      "time": "10 AM",
+      "temperature_F": 36,
+      "description": "Sunny",
+      "symbol": "☀️"
+    },
+    {
+      "time": "2 PM",
+      "temperature_F": 46,
+      "description": "Sunny",
+      "symbol": "☀️"
+    }
+  ],
+  "2026-12-10": [
+    {
+      "time": "10 AM",
+      "temperature_F": 41,
+      "description": "Sunny",
+      "symbol": "☀️"
+    },
+    {
+      "time": "2 PM",
+      "temperature_F": 50,
+      "description": "Sunny",
+      "symbol": "☀️"
+    }
+  ],
+  "2026-12-11": [
+    {
+      "time": "10 AM",
+      "temperature_F": 44,
+      "description": "Mostly Sunny",
+      "symbol": "🌤️"
+    },
+    {
+      "time": "2 PM",
+      "temperature_F": 51,
+      "description": "Sunny",
+      "symbol": "☀️"
+    }
+  ]
+}
