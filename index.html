@@ -5,6 +5,7 @@
     DEV NOTES
     ─────────
     Local server : py -m http.server 8000  →  http://localhost:8000
+    Phone test   : same Wi-Fi. PowerShell: ipconfig → Wi-Fi IPv4. On a real iPhone or Android, open http://<address>:8000 before deploying.
     Mobile test  : F12 → toggle device toolbar
     Hard refresh : Ctrl+Shift+R (Win/Linux) | Cmd+Shift+R (Mac)
   -->
@@ -425,7 +426,7 @@
       box-sizing: border-box;
       padding: 6px 16px;
       border: 1px solid transparent;
-      border-radius: 20px;      
+      border-radius: 20px;
       font-family: Arial, sans-serif;
       font-size: 0.9em;
       font-weight: 600;
@@ -1084,11 +1085,10 @@
   const fallbackStyleUrl = 'https://tiles.stadiamaps.com/styles/outdoors.json'; // Fallback: Stadia outdoors. Free, no key required.
 
   // Direction arrows. Each route gets its own arrow icon, colored to match the route line.
-  const arrowImageIds = new Set();
+  // map.hasImage, not a local set: a style reload drops images MapLibre had already added.
   function getArrowImageId(color) {
     const id = 'route-arrow-' + color.replace(/[^a-zA-Z0-9]/g, '');
     if (map.hasImage(id)) return id;
-    arrowImageIds.add(id);
 
     const canvas = document.createElement('canvas');
     canvas.width  = 56;
@@ -1168,23 +1168,18 @@
     syncMapSize();
     setTimeout(syncMapSize, 300);
   };
-  // iOS Safari leaves the top of #calendar slightly blurred after a fixed overlay
-  // (More, Races) or the weather iframe is removed.
+  // iOS leaves the top edge blurry after a fixed overlay is removed.
   const sharpenCalendar = () => {
-    const calendar = document.getElementById('calendar');
-    window.scrollTo(0, 0);
-    const repaint = () => {
-      calendar.style.overflowX = 'hidden';
-      void calendar.offsetHeight;
-      calendar.style.overflowX = '';
+    const root = document.documentElement;
+    const kick = () => {
+      root.style.filter = 'contrast(1.001)';
+      requestAnimationFrame(() => { root.style.filter = ''; });
     };
-    requestAnimationFrame(repaint);
-    setTimeout(repaint, 350); // after the iOS toolbar finishes settling
+    kick();
+    setTimeout(kick, 400);
   };
   window.addEventListener('pageshow', (e) => {
-    if (!e.persisted) return;
-    syncMapSizeAfterReturn();
-    sharpenCalendar();
+    if (e.persisted) syncMapSizeAfterReturn();
   });
 
   setProgress(10, 'Loading group rides…');     // Progress bar. Milestone 1: map object created
@@ -1335,9 +1330,7 @@
   map.on('style.load', () => {
     // Readiness (progress bar, first calendar) runs once.
     if (mapReady) {
-      const date = document.querySelector('.day-column.selected')?.dataset.date;
-      if (date) loadRoutes(date);
-      map.triggerRepaint();
+      drawSelectedDay(); // a style reload deletes route layers
       return;
     }
     mapReady = true;
@@ -1395,11 +1388,7 @@
   // Paints the selected day and forces a frame.
   function drawSelectedDay() {
     const date = document.querySelector('.day-column.selected')?.dataset.date;
-    if (!date) return;
-    if (!map.isStyleLoaded()) {
-      map.once('style.load', drawSelectedDay); // style.load also redraws; this covers a load still in flight
-      return;
-    }
+    if (!date || !map.isStyleLoaded()) return; // style.load calls this again when the style is ready
     loadRoutes(date);
     map.triggerRepaint();
     syncMapSizeAfterReturn();
