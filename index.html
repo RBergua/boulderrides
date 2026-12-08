@@ -1142,11 +1142,16 @@
     maxZoom:   16,
   });
 
+  // True when the map is ready to draw routes. We avoid map.isStyleLoaded() because it is false
+  // while map tiles are still loading (e.g. when returning to the app), so fresh data was never drawn.
+  let styleReady = false;
+
   // If MapTiler's style fails to load, silently fall back to Stadia.
   map.on('error', (e) => {
     if (e.error?.message?.toLowerCase().includes('style') ||
         e.error?.status === 401 || e.error?.status === 403) {
       console.warn('MapTiler unavailable, falling back to Stadia');
+      styleReady = false;
       map.setStyle(fallbackStyleUrl, { diff: false });  // Do a clean style replacement
     }
   });
@@ -1328,6 +1333,7 @@
   //console.time('[PERF] app start → map ready'); // Debugging performance
   let mapReady = false;
   map.on('style.load', () => {
+    styleReady = true;
     // Readiness (progress bar, first calendar) runs once.
     if (mapReady) {
       drawSelectedDay(); // a style reload deletes route layers
@@ -1388,7 +1394,7 @@
   // Paints the selected day and forces a frame.
   function drawSelectedDay() {
     const date = document.querySelector('.day-column.selected')?.dataset.date;
-    if (!date || !map.isStyleLoaded()) return; // style.load calls this again when the style is ready
+    if (!date || !styleReady) return; // style.load calls this again when the style is ready
     loadRoutes(date);
     map.triggerRepaint();
     syncMapSizeAfterReturn();
@@ -1435,28 +1441,12 @@
         downloaded[f.name] = results[i];
       });
 
-      // Nothing changed. Rebuild calendar only if the day has rolled over.
-      if (!changedFiles.length) {
-        if (dayChanged) {
-          calendarAnchorDate = todayDate;
-          document.getElementById('calendar').innerHTML = ''; // Clear old calendar entries
-          generateCalendar();
-          // console.log('Day changed, rebuilding calendar'); // Testing
-          map.triggerRepaint();
-          syncMapSizeAfterReturn();
-        }
-        if (checkFailed) showRefreshToast('Could not check for updates', 'error');
-        else showRefreshToast('✓ Up to date', 'success');
-        return;
-      }
-
       const rides           = downloaded['club_rides.json'];
       const races           = downloaded['races.json'];
       const weather         = downloaded['weather.json'];
       const detailedWeather = downloaded['detailed_weather.json'];
 
       // ── Update rides ──────────────────────────────────────────────────────
-      const ridesChanged = !!rides;
       if (rides) { // Rebuild ridesByDate with fresh data
         const newRidesByDate = {};
         rides.forEach(ride => {
@@ -1480,18 +1470,20 @@
         });
         racesByDate = newRacesByDate;
         allRaces    = races;
+        if (document.getElementById('races-page').classList.contains('open')) loadRaces(); // Re-render the open Races page with the fresh list
       }
 
       // ── Rebuild or redraw ─────────────────────────────────────────────────
-      // Day rollover: generateCalendar() selects and draws from the data just applied.
+      // Day rollover (even if no data changed): generateCalendar() selects and draws from the latest data.
       // Same day: keep the day the user left open.
       if (dayChanged) {
         calendarAnchorDate = todayDate;
-        document.getElementById('calendar').innerHTML = '';
+        document.getElementById('calendar').innerHTML = ''; // Clear old calendar entries
         generateCalendar(); // selects the first day with rides and draws it
+        // console.log('Day changed, rebuilding calendar'); // Testing
         map.triggerRepaint();
         syncMapSizeAfterReturn();
-      } else if (ridesChanged || races) {
+      } else if (rides || races) {
         document.querySelectorAll('.day-column').forEach(col => {
           const date    = col.dataset.date;
           const hasData = (ridesByDate[date]?.length || 0) > 0 || (racesByDate[date]?.length || 0) > 0;
@@ -1511,7 +1503,10 @@
       // Remember what is now displayed, so the next check compares against it
       changedFiles.forEach(({ file, newSnapshot }) => { file.snapshot = newSnapshot; });
 
-      if (checkFailed) showRefreshToast('Updated, but some data could not be checked', 'error');
+      if (!changedFiles.length) {
+        if (checkFailed) showRefreshToast('Could not check for updates', 'error');
+        else showRefreshToast('✓ Up to date', 'success');
+      } else if (checkFailed) showRefreshToast('Updated, but some data could not be checked', 'error');
       else showRefreshToast('✓ Updated', 'success');
 
     } catch (error) {
