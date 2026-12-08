@@ -425,8 +425,7 @@
       box-sizing: border-box;
       padding: 6px 16px;
       border: 1px solid transparent;
-      border-radius: 20px;
-      backdrop-filter: blur(4px);
+      border-radius: 20px;      
       font-family: Arial, sans-serif;
       font-size: 0.9em;
       font-weight: 600;
@@ -443,6 +442,7 @@
       opacity: 1;
       visibility: visible;
       transform: translate(-50%, 0);
+      backdrop-filter: blur(4px);
     }
 
     /* State colors, set by showRefreshToast() */
@@ -1168,7 +1168,24 @@
     syncMapSize();
     setTimeout(syncMapSize, 300);
   };
-  window.addEventListener('pageshow', (e) => { if (e.persisted) syncMapSizeAfterReturn(); });
+  // iOS Safari leaves the top of #calendar slightly blurred after a fixed overlay
+  // (More, Races) or the weather iframe is removed.
+  const sharpenCalendar = () => {
+    const calendar = document.getElementById('calendar');
+    window.scrollTo(0, 0);
+    const repaint = () => {
+      calendar.style.overflowX = 'hidden';
+      void calendar.offsetHeight;
+      calendar.style.overflowX = '';
+    };
+    requestAnimationFrame(repaint);
+    setTimeout(repaint, 350); // after the iOS toolbar finishes settling
+  };
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    syncMapSizeAfterReturn();
+    sharpenCalendar();
+  });
 
   setProgress(10, 'Loading group rides…');     // Progress bar. Milestone 1: map object created
 
@@ -1673,7 +1690,11 @@
     weatherFrame.remove();
     weatherFrame = null;
     map.resize();
+    sharpenCalendar();
   }
+
+  document.getElementById('info-close').addEventListener('click', sharpenCalendar);
+  document.getElementById('races-close').addEventListener('click', sharpenCalendar);
 
   document.getElementById('sheet-weather-btn').addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
