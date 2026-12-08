@@ -1087,7 +1087,7 @@
   const arrowImageIds = new Set();
   function getArrowImageId(color) {
     const id = 'route-arrow-' + color.replace(/[^a-zA-Z0-9]/g, '');
-    if (arrowImageIds.has(id)) return id;
+    if (map.hasImage(id)) return id;
     arrowImageIds.add(id);
 
     const canvas = document.createElement('canvas');
@@ -1316,7 +1316,13 @@
   //console.time('[PERF] app start → map ready'); // Debugging performance
   let mapReady = false;
   map.on('style.load', () => {
-    if (mapReady) return; // Only run the readiness sequence once
+    // Readiness (progress bar, first calendar) runs once.
+    if (mapReady) {
+      const date = document.querySelector('.day-column.selected')?.dataset.date;
+      if (date) loadRoutes(date);
+      map.triggerRepaint();
+      return;
+    }
     mapReady = true;
     //console.timeEnd('[PERF] app start → map ready'); // Debugging performance
     setProgress(90, 'Almost there…');           // Progress bar. Milestone 4: map style loaded
@@ -1330,10 +1336,9 @@
   // -------------------------------
   // Old data in long-lived sessions (smart refresh on visibility restore)
   // -------------------------------
-  // We re-request each JSON file with cache: 'no-cache', so the browser revalidates with the server
-  // (a cheap "304 Not Modified" when nothing changed) and then compare the content against the snapshot
-  // of what's currently displayed. GitHub's raw host sends no Last-Modified, so comparing the content
-  // is the only reliable way to detect a change.
+  // We re-request each JSON file and compare the body to the snapshot of what is displayed.
+  // Identical → "Up to date", different → apply it and show "Updated".
+  // GitHub raw caches for 5 minutes (Cache-Control: max-age=300) and sends no Last-Modified.
 
   let calendarAnchorDate = formatLocalDate(new Date()); // The date on which the calendar was last generated
   let refreshInProgress  = false; // Prevents overlapping background refreshes
@@ -1359,15 +1364,28 @@
   // Also used to refresh the Buy Me a Coffee button and the visit count on the "More" page.
   const MIN_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes in ms
 
-  // Fetches a JSON file, revalidating with the server. Returns null if it could not be fetched.
+  // Fetches a JSON file from the network, ignoring the browser and CDN caches.
   async function fetchJson(fileName) {
     try {
-      const res = await fetch(DATA_BASE_URL + fileName, { cache: 'no-cache' });
+      const res = await fetch(DATA_BASE_URL + fileName + '?v=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) return null;
       return await res.json();
     } catch {
       return null; // No network / server unreachable / invalid JSON
     }
+  }
+
+  // Paints the selected day and forces a frame.
+  function drawSelectedDay() {
+    const date = document.querySelector('.day-column.selected')?.dataset.date;
+    if (!date) return;
+    if (!map.isStyleLoaded()) {
+      map.once('style.load', drawSelectedDay); // style.load also redraws; this covers a load still in flight
+      return;
+    }
+    loadRoutes(date);
+    map.triggerRepaint();
+    syncMapSizeAfterReturn();
   }
 
   // Listen for when the tab/app becomes visible again
@@ -1400,14 +1418,6 @@
 
       const checkFailed = results.includes(null);
 
-      // Rebuild calendar if the day rolled over (always, regardless of data)
-      if (dayChanged) {
-        calendarAnchorDate = todayDate;
-        document.getElementById('calendar').innerHTML = ''; // Clear old day columns
-        generateCalendar();
-        // console.log('Day changed, calendar rebuilt.'); // Testing
-      }
-
       // Only apply files whose content differs from what is displayed
       const downloaded = {};
       const changedFiles = [];
@@ -1419,8 +1429,16 @@
         downloaded[f.name] = results[i];
       });
 
-      // Nothing changed
+      // Nothing changed. Rebuild calendar only if the day has rolled over.
       if (!changedFiles.length) {
+        if (dayChanged) {
+          calendarAnchorDate = todayDate;
+          document.getElementById('calendar').innerHTML = ''; // Clear old calendar entries
+          generateCalendar();
+          // console.log('Day changed, rebuilding calendar'); // Testing
+          map.triggerRepaint();
+          syncMapSizeAfterReturn();
+        }
         if (checkFailed) showRefreshToast('Could not check for updates', 'error');
         else showRefreshToast('✓ Up to date', 'success');
         return;
@@ -1458,25 +1476,22 @@
         allRaces    = races;
       }
 
-      // ── Refresh calendar day highlights ───────────────────────────────────
-      if (ridesChanged || races) {
+      // ── Rebuild or redraw ─────────────────────────────────────────────────
+      // Day rollover: generateCalendar() selects and draws from the data just applied.
+      // Same day: keep the day the user left open.
+      if (dayChanged) {
+        calendarAnchorDate = todayDate;
+        document.getElementById('calendar').innerHTML = '';
+        generateCalendar(); // selects the first day with rides and draws it
+        map.triggerRepaint();
+        syncMapSizeAfterReturn();
+      } else if (ridesChanged || races) {
         document.querySelectorAll('.day-column').forEach(col => {
           const date    = col.dataset.date;
           const hasData = (ridesByDate[date]?.length || 0) > 0 || (racesByDate[date]?.length || 0) > 0;
           col.classList.toggle('ride-day', hasData);
         });
-      }
-
-      // ── Re-render selected day only if rides content actually changed ─────
-      if (ridesChanged) {
-        const selected = document.querySelector('.day-column.selected');
-        if (selected?.dataset.date) {
-          if (map.isStyleLoaded()) {
-            loadRoutes(selected.dataset.date);
-          } else {
-            map.once('style.load', () => loadRoutes(selected.dataset.date));
-          }
-        }
+        drawSelectedDay();
       }
 
       // ── Update weather ────────────────────────────────────────────────────
