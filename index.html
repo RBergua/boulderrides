@@ -693,6 +693,7 @@
     <h2>Weather forecast</h2>
     <p>
       Forecasts are provided by the National Weather Service API for downtown Boulder and updated twice a day (5 AM and 11 AM).
+      Alerts issued by the National Weather Service are also included.
     </p>
 
     <p>
@@ -1259,7 +1260,7 @@
   // Load weather from weather.json
   const ENABLE_WEATHER = true; // Flag to enable/disable weather widget
 
-  // Weather grouped by date: { "YYYY-MM-DD": [ {time, temperature_F, description, symbol}, ... ] }
+  // Weather grouped by date: { "YYYY-MM-DD": { forecast: [...], alert: {...} or null } }
   let weatherByDate = {};
 
   const weatherReady = (async () => {
@@ -1280,7 +1281,8 @@
     const widget = document.getElementById('weather-widget');
     if (!ENABLE_WEATHER) return;
 
-    const entries = weatherByDate[isoDate];
+    const day = weatherByDate[isoDate];
+    const entries = Array.isArray(day) ? day : day?.forecast;
 
     // No data available? Just hide the widget.
     if (!entries) {
@@ -1296,6 +1298,22 @@
         : e.temperature_F + '°F';
       return `<div><span style="color:#888;">${e.time}</span><br>${e.symbol} <span style="color:#007bff; font-weight:bold;">${temp}</span></div>`;
     }).join('<hr style="border:none; border-top:1px solid #eee; margin:3px 0;">');
+
+    // Only show an alert when one exists for the selected day.
+    if (day?.alert) {
+      // Separate the alert from the forecast with a horizontal line.
+      const divider = document.createElement('hr');
+      divider.style.cssText = 'border:none; border-top:1px solid #eee; margin:3px 0;';
+
+      // Show the alert symbol with the time on a separate line.
+      const alert = document.createElement('div');
+      alert.textContent = day.alert.symbol;
+      const alertTime = document.createElement('div');
+      alertTime.textContent = day.alert.time;
+      alertTime.style.color = '#888';
+      alert.append(alertTime);
+      widget.append(divider, alert);
+    }
   }
 
   // Flag to enable/disable the detailed weather action in the ride card

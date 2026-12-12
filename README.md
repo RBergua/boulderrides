@@ -21,7 +21,7 @@ The frontend is a static website hosted on GitHub Pages, served directly from th
 
 - **7-day calendar** — Quickly see which days have scheduled rides; the first day with rides loads automatically
 - **Interactive map** — Routes are drawn as color-coded polylines using [MapLibre GL JS](https://maplibre.org/) with MapTiler vector tiles and an automatic fallback to Stadia Maps. Women-only rides use purple color
-- **Daily weather** — A small box on the map shows the forecast for two times of the selected day
+- **Daily weather** — A small box on the map shows the forecast for two times of the selected day and any alerts issued by the NWS
 - **Detailed weather** — The ride card shows a **Weather** button (when available) that opens a full-screen forecast along the ride's route
 - **Metric/Imperial units** — The "Metric" button in the bottom-left ☰ menu switches between miles/feet ↔ km/meters and °F ↔ °C (imperial by default)
 - **Paved vs unpaved surfaces** — Routes are drawn as solid lines on paved surfaces and dashed lines on unpaved surfaces
@@ -159,34 +159,67 @@ Race and event data is stored in `races.json` in the `data` branch. Data is refr
 
 ## Weather Data Format
 
-Weather data is stored in `weather.json` in the `data` branch. Data is fetched daily from the National Weather Service at 5 AM and 11 AM and corresponds to downtown Boulder. Each entry in the array represents one day:
+Weather data is stored in `weather.json` in the `data` branch. Data is fetched daily from the National Weather Service at 5 AM and 11 AM and corresponds to downtown Boulder. Each date contains a `forecast` array and an `alert`, which is `null` when there is no alert:
 
 ```json
 {
-  "2026-06-30": [
-    {
-      "time": "9 AM",
-      "temperature_F": 70,
-      "description": "Sunny",
-      "symbol": "☀️"
-    },
-    {
-      "time": "4 PM",
-      "temperature_F": 87,
-      "description": "Slight Chance Showers And Thunderstorms",
-      "symbol": "🌩️"
+  "2026-06-30": {
+    "forecast": [
+      {
+        "time": "9 AM",
+        "temperature_F": 70,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "4 PM",
+        "temperature_F": 87,
+        "description": "Slight Chance Showers And Thunderstorms",
+        "symbol": "🌩️"
+      }
+    ],
+    "alert": {
+      "event": "High Wind Warning",
+      "symbol": "⚠️🌪️",
+      "time": "8 AM - 5 PM",
+      "severity": "Severe"
     }
-  ]
+  },
+  "2026-07-01": {
+    "forecast": [
+      {
+        "time": "9 AM",
+        "temperature_F": 68,
+        "description": "Sunny",
+        "symbol": "☀️"
+      },
+      {
+        "time": "4 PM",
+        "temperature_F": 85,
+        "description": "Mostly Sunny",
+        "symbol": "🌤️"
+      }
+    ],
+    "alert": null
+  }
 }
 ```
 
 | Field | Type | Description |
 |---|---|---|
 | (key) | string | Forecast date in `YYYY-MM-DD` format |
-| `time` | string | Forecast time, (Daylight Savings Time (summer): `"9 AM"` and `"4 PM"`, Standard Time (winter): `"10 AM"` and `"2 PM"`) |
-| `temperature_F` | number | Temperature in degrees Fahrenheit (converted to Celsius in the frontend when Metric is selected) |
-| `description` | string | Short text description of conditions (e.g. `"Sunny"`, `"Mostly Sunny"`, `"Chance Showers And Thunderstorms"`) |
-| `symbol` | string | Emoji representing the forecast (e.g. `"☀️"`, `"🌤️"`, `"🌩️"`) |
+| `forecast` | array | Forecast entries for the date |
+| `forecast[].time` | string | Forecast time (Daylight Saving Time: `"9 AM"` and `"4 PM"`; Standard Time: `"10 AM"` and `"2 PM"`) |
+| `forecast[].temperature_F` | number | Temperature in degrees Fahrenheit (converted to Celsius in the frontend when Metric is selected) |
+| `forecast[].description` | string | Short text description of conditions (e.g. `"Sunny"`, `"Mostly Sunny"`, `"Chance Showers And Thunderstorms"`) |
+| `forecast[].symbol` | string | Emoji representing the forecast (e.g. `"☀️"`, `"🌤️"`, `"🌩️"`) |
+| `alert` | object or `null` | Highest-severity active alert affecting Boulder on that date, or `null` if there is none |
+| `alert.event` | string | NWS event name, such as `"High Wind Warning"` |
+| `alert.symbol` | string | Alert symbol shown in the widget, such as `"⚠️🌪️"` |
+| `alert.time` | string | Local time range for that day, `"24H"` for a full day, or a range ending in `"ongoing"` if the end is unknown |
+| `alert.severity` | string | NWS severity, such as `"Severe"` |
+
+Alerts are active at the time of the last data fetch.
 
 ## Detailed Weather Data Format
 
