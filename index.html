@@ -139,6 +139,10 @@
       overflow-x: auto;
       height: 64px;
       box-sizing: border-box;
+      position: sticky;   /* Lets WebKit sample a solid bar at the top edge */
+      top: 0;
+      z-index: 100;       /* Above the map */
+      background: white;  /* opaque */
     }
     .day-column {
       display: flex;
@@ -1179,16 +1183,6 @@
     syncMapSize();
     setTimeout(syncMapSize, 300);
   };
-  // iOS leaves the top edge blurry after a fixed overlay is removed.
-  const sharpenCalendar = () => {
-    const root = document.documentElement;
-    const kick = () => {
-      root.style.filter = 'contrast(1.001)';
-      requestAnimationFrame(() => { root.style.filter = ''; });
-    };
-    kick();
-    setTimeout(kick, 400);
-  };
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) syncMapSizeAfterReturn();
   });
@@ -1697,11 +1691,7 @@
     weatherFrame.remove();
     weatherFrame = null;
     map.resize();
-    sharpenCalendar();
   }
-
-  document.getElementById('info-close').addEventListener('click', sharpenCalendar);
-  document.getElementById('races-close').addEventListener('click', sharpenCalendar);
 
   document.getElementById('sheet-weather-btn').addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -2001,7 +1991,7 @@
   // Click/tap selects a ride; desktop hover provides a preview when none is selected.
   function loadRoutes(date) {
     closeSheet();
-	restoreAllRoutes = null; // Stop trying to restore routes from the previous day.
+    restoreAllRoutes = null; // Stop trying to restore routes from the previous day.
     rideHitLayerIds.clear();
 
     // Debug logs to check the selected date and available rides/races (F12 or CTRL+SHIFT+I in browser to open console)
