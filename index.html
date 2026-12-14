@@ -1373,8 +1373,9 @@
   // Identical → "Up to date", different → apply it and show "Updated".
   // GitHub raw caches for 5 minutes (Cache-Control: max-age=300) and sends no Last-Modified.
 
-  let calendarAnchorDate = formatLocalDate(new Date()); // The date on which the calendar was last generated
+  let calendarAnchorDate = null;  // The date on which the calendar was last generated (set by generateCalendar())
   let refreshInProgress  = false; // Prevents overlapping background refreshes
+  let dayRefreshPending  = false; // Day rolled over: re-download every file on the next check, regardless of the debounce
 
   // Files kept fresh. snapshot = JSON string of the data currently displayed (null = unknown).
   // checkedAt = last successful check.
@@ -1398,13 +1399,19 @@
   const MIN_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes in ms
 
   // Fetches a JSON file from the network, ignoring the browser and CDN caches.
+  // Times out so a request frozen while the app was in the background cannot block future refreshes.
+  const FETCH_TIMEOUT = 15 * 1000; // 15 seconds in ms
   async function fetchJson(fileName) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
     try {
-      const res = await fetch(DATA_BASE_URL + fileName + '?v=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch(DATA_BASE_URL + fileName + '?v=' + Date.now(), { cache: 'no-store', signal: controller.signal });
       if (!res.ok) return null;
       return await res.json();
     } catch {
-      return null; // No network / server unreachable / invalid JSON
+      return null; // No network / server unreachable / invalid JSON / timed out
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -1417,23 +1424,37 @@
     syncMapSizeAfterReturn();
   }
 
-  // Listen for when the tab/app becomes visible again
-  // This is especially important for PWA/mobile users who background the app
-  // The map stays visible during the check; progress is reported through the refresh toast.
-  document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState !== 'visible') return; // We only refresh when the user returns, not when they leave
+  // Rebuilds the calendar so it starts on the new day, using the data already loaded.
+  // The previous day's data already includes today's rides, so this does not wait for the network.
+  function rebuildCalendar() {
+    generateCalendar(); // selects the first day with rides and draws it
+    map.triggerRepaint();
     syncMapSizeAfterReturn();
+  }
+
+  // Checks for fresh data and handles the day rolling over.
+  // dayChangeOnly: only act if the day has rolled over (used by triggers that fire often, e.g. focus and the timer).
+  async function refreshData({ dayChangeOnly = false } = {}) {
+    if (document.visibilityState !== 'visible') return; // We only refresh when the user returns, not when they leave
+
+    // The calendar was built on a previous day: show the new day right away. The day has rolled over!
+    // calendarAnchorDate is null until the initial load has generated the calendar.
+    if (calendarAnchorDate && formatLocalDate(new Date()) !== calendarAnchorDate) {
+      dayRefreshPending = true;
+      rebuildCalendar();
+    }
+    if (dayChangeOnly && !dayRefreshPending) return;
     if (refreshInProgress) return;
 
     const now        = Date.now();
-    const todayDate  = formatLocalDate(new Date());
-    const dayChanged = todayDate !== calendarAnchorDate; // If the calendar was built on a previous day, rebuild it now regardless of the MIN_REFRESH_INTERVAL. The day has rolled over!
+    const dayChanged = dayRefreshPending;
 
     // Debounce: skip (silently) if every file was checked very recently (≤5 min) and the day hasn't rolled over.
     // A day rollover makes all files due, since the forecast moves with the date.
     const due = refreshFiles.filter(f => dayChanged || now - f.checkedAt >= MIN_REFRESH_INTERVAL);
     if (!due.length) return;
 
+    dayRefreshPending = false;
     refreshInProgress = true;
     showRefreshToast('Checking for updates…', 'checking');
 
@@ -1491,15 +1512,10 @@
       }
 
       // ── Rebuild or redraw ─────────────────────────────────────────────────
-      // Day rollover (even if no data changed): generateCalendar() selects and draws from the latest data.
+      // Day rollover with new data: rebuild again so the first day with rides is picked from the latest data.
       // Same day: keep the day the user left open.
-      if (dayChanged) {
-        calendarAnchorDate = todayDate;
-        document.getElementById('calendar').innerHTML = ''; // Clear old calendar entries
-        generateCalendar(); // selects the first day with rides and draws it
-        // console.log('Day changed, rebuilding calendar'); // Testing
-        map.triggerRepaint();
-        syncMapSizeAfterReturn();
+      if (dayChanged && (rides || races)) {
+        rebuildCalendar();
       } else if (rides || races) {
         document.querySelectorAll('.day-column').forEach(col => {
           const date    = col.dataset.date;
@@ -1534,7 +1550,25 @@
     } finally {
       refreshInProgress = false;
     }
+  }
+
+  // Listen for when the tab/app becomes visible again
+  // This is especially important for PWA/mobile users who background the app
+  // The map stays visible during the check; progress is reported through the refresh toast.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    syncMapSizeAfterReturn();
+    refreshData();
   });
+
+  // visibilitychange is not always fired (e.g. iOS PWA resume or a desktop
+  // window left open overnight), so also catch a day rollover on these events and with a periodic check.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) refreshData({ dayChangeOnly: true }); }); // e.persisted = restored from the back/forward cache returning to this page from the detailed weather or More page
+  window.addEventListener('focus', () => refreshData({ dayChangeOnly: true }));
+  // Every minute: only matters for users who keep the site on screen past midnight (e.g. a desktop tab left open
+  // overnight), where no event fires. The timer does nothing while the page is hidden (on return, the events above handle it).
+  // Same day: just a date comparison, no network. New day: rebuild the calendar once and download fresh data.
+  setInterval(() => refreshData({ dayChangeOnly: true }), 60 * 1000); // Every minute check for day rollover
 
   // -------------------------------
   // Shared ride details
@@ -2696,6 +2730,9 @@
     const WEEKDAYS    = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
     let firstRideDate = null;
     let firstRideCol = null;
+
+    calendarDiv.innerHTML = '';                  // Clear old calendar entries when rebuilding
+    calendarAnchorDate = formatLocalDate(today); // Remember the day this calendar starts on
 
     for (let i = 0; i < 7; i++) { // We can easily change this to show more days if desired. Currently: 7
       const date    = new Date(today);
