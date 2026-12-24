@@ -107,14 +107,30 @@
   <script>
     // These files live on the 'data' branch (not 'main').
     const DATA_BASE_URL = 'https://raw.githubusercontent.com/RBergua/boulderrides/data/'; // GitHub URL for 'data' branch
-    for (const file of ['club_rides.json', 'races.json', 'weather.json']) {
-      const link = document.createElement('link');
-      link.rel = 'preload';
-      link.as = 'fetch';
-      link.crossOrigin = 'anonymous';
-      link.href = DATA_BASE_URL + file;
-      document.head.appendChild(link);
+
+    // Shared by the full-screen loading screen and toast-based refreshes.
+    // Timestamped URLs and no-store avoid browser cache reuse, but GitHub's CDN
+    // uses a 5-minute cache lifetime (max-age=300) and may still provide older data.
+    const FETCH_TIMEOUT = 15 * 1000;
+    async function fetchJson(fileName) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
+      try {
+        const res = await fetch(DATA_BASE_URL + fileName + '?v=' + Date.now(), { cache: 'no-store', signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (error) {
+        console.warn(`Could not fetch ${fileName}:`, error);
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
     }
+
+    // Keep the early parallel downloads, without a separate preload/cache policy or duplicate requests.
+    const initialDataRequests = new Map(
+      ['club_rides.json', 'races.json', 'weather.json'].map(name => [name, fetchJson(name)])
+    );
   </script>
 
   <!-- MapLibre GL JS CSS (media="print" + onload="this.media='all'" loads it in the background, so the page shows up sooner) -->
@@ -1217,8 +1233,8 @@
   // Loads initial rides data concurrently and plots them once map is ready
   //console.time('[PERF] app start → club_rides.json ready'); // Debugging performance
   const ridesReady = (async () => {
-    const res = await fetch(DATA_BASE_URL + 'club_rides.json', { cache: 'no-cache' }); // Same URL as the <link rel="preload"> in <head>, so the browser reuses that download. 'no-cache' = check with the server before reusing a saved copy. Refresh interval is 5 min.
-    const rides = await res.json();
+    const rides = await initialDataRequests.get('club_rides.json');
+    if (rides === null) throw new Error('Could not load group rides');
     saveSnapshot('club_rides.json', rides); // Store a snapshot of the data for future change detection
     //console.timeEnd('[PERF] app start → club_rides.json ready'); // Debugging performance
     setProgress(50, 'Loading races…');          // Progress bar. Milestone 2: ride data ready
@@ -1239,8 +1255,8 @@
   let allRaces = [];
 
   const racesReady = (async () => {
-    const res = await fetch(DATA_BASE_URL + 'races.json', { cache: 'no-cache' }); // See club_rides.json above
-    allRaces = await res.json();
+    allRaces = await initialDataRequests.get('races.json');
+    if (allRaces === null) throw new Error('Could not load races');
     saveSnapshot('races.json', allRaces);  // Store a snapshot of the data for future change detection
     setProgress(75, 'Preparing map…');          // Progress bar. Milestone 3: race data ready
 
@@ -1265,13 +1281,26 @@
   const weatherReady = (async () => {
     if (!ENABLE_WEATHER) return;
     try {
-      const res = await fetch(DATA_BASE_URL + 'weather.json', { cache: 'no-cache' }); // See club_rides.json above
-      weatherByDate = await res.json();
+      weatherByDate = await initialDataRequests.get('weather.json');
+      if (weatherByDate === null) throw new Error('Could not load weather');
       saveSnapshot('weather.json', weatherByDate);  // Store a snapshot of the data for future change detection
-    } catch {
+    } catch (error) {
+      console.warn('Initial weather load failed:', error);
+      showRefreshToast('Could not load weather', 'error');
       weatherByDate = {}; // Missing/broken file. updateWeather() will just hide the widget
     }
   })();
+
+  // Attach the failure handler now, even if the map style has not finished loading.
+  const initialDataReady = Promise.allSettled([ridesReady, racesReady, weatherReady]).then(results => {
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) {
+      console.warn('Initial data load failed:', failed.reason);
+      setProgress(_progress, 'Could not load ride data. Please reload to retry.');
+      return false;
+    }
+    return true;
+  });
 
   // Renders the forecast for a given "YYYY-MM-DD" date into the weather widget.
   // Called once generateCalendar() picks the initial day, and again whenever
@@ -1333,11 +1362,13 @@
   (async () => {
     if (!ENABLE_DETAILED_WEATHER) return;
     try {
-      const res = await fetch(DATA_BASE_URL + 'detailed_weather.json', { cache: 'no-cache' }); // See club_rides.json above
-      const data = await res.json();
+      const data = await fetchJson('detailed_weather.json');
+      if (data === null) throw new Error('Could not load detailed weather');
       saveSnapshot('detailed_weather.json', data);  // Store a snapshot of the data for future change detection
       applyDetailedWeather(data);
-    } catch {
+    } catch (error) {
+      console.warn('Initial detailed weather load failed:', error);
+      showRefreshToast('Could not load detailed weather', 'error');
       detailedWeatherKeys = new Set(); // Missing/broken file. The "Weather" button just stays hidden
     }
   })();
@@ -1358,8 +1389,9 @@
     }
     mapReady = true;
     //console.timeEnd('[PERF] app start → map ready'); // Debugging performance
-    setProgress(90, 'Almost there…');           // Progress bar. Milestone 4: map style loaded
-    Promise.all([ridesReady, racesReady, weatherReady]).then(() => { // Wait for all to finish
+    initialDataReady.then(ready => {
+      if (!ready) return;
+      setProgress(90, 'Almost there…');         // Progress bar. Milestone 4: map style loaded
       generateCalendar();
       hideLoadingOverlay();                     // Progress bar. Milestone 5: all done — fade out overlay
       map.once('idle', refreshInfoPageData);    // Map fully rendered: now preload the Buy Me a Coffee button and visit count for the "More" page
@@ -1384,36 +1416,22 @@
     'races.json',
     ...(ENABLE_WEATHER ? ['weather.json'] : []),
     ...(ENABLE_DETAILED_WEATHER ? ['detailed_weather.json'] : [])
-  ].map(name => ({ name, snapshot: null, checkedAt: Date.now() }));
+  ].map(name => ({ name, snapshot: null, checkedAt: 0 }));
 
   // Saves a text copy (snapshot) of the data currently displayed. On a refresh, the freshly fetched data
   // is compared against it: identical → "Up to date", different → apply it and show "Updated".
   function saveSnapshot(fileName, data) {
     const file = refreshFiles.find(f => f.name === fileName);
-    if (file) file.snapshot = JSON.stringify(data);
+    if (file) {
+      file.snapshot = JSON.stringify(data);
+      file.checkedAt = Date.now();
+    }
   }
 
   // Minimum time between checks.
   // Prevents excessive network calls when users rapidly switch tabs/apps.
   // Also used to refresh the Buy Me a Coffee button and the visit count on the "More" page.
   const MIN_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes in ms
-
-  // Fetches a JSON file from the network, ignoring the browser and CDN caches.
-  // Times out so a request frozen while the app was in the background cannot block future refreshes.
-  const FETCH_TIMEOUT = 15 * 1000; // 15 seconds in ms
-  async function fetchJson(fileName) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
-    try {
-      const res = await fetch(DATA_BASE_URL + fileName + '?v=' + Date.now(), { cache: 'no-store', signal: controller.signal });
-      if (!res.ok) return null;
-      return await res.json();
-    } catch {
-      return null; // No network / server unreachable / invalid JSON / timed out
-    } finally {
-      clearTimeout(timer);
-    }
-  }
 
   // Paints the selected day and forces a frame.
   function drawSelectedDay() {
@@ -1436,10 +1454,10 @@
   // dayChangeOnly: only act if the day has rolled over (used by triggers that fire often, e.g. focus and the timer).
   async function refreshData({ dayChangeOnly = false } = {}) {
     if (document.visibilityState !== 'visible') return; // We only refresh when the user returns, not when they leave
+    if (!calendarAnchorDate) return; // Initial downloads own the loading screen; do not start duplicate checks.
 
     // The calendar was built on a previous day: show the new day right away. The day has rolled over!
-    // calendarAnchorDate is null until the initial load has generated the calendar.
-    if (calendarAnchorDate && formatLocalDate(new Date()) !== calendarAnchorDate) {
+    if (formatLocalDate(new Date()) !== calendarAnchorDate) {
       dayRefreshPending = true;
       rebuildCalendar();
     }
